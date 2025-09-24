@@ -9,10 +9,17 @@
 class ATheNightMazeCharacter;
 class UBoxComponent;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoomUpdated, class AMazeRoom*, MazeRoomUpdated);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoomEntered, class AMazeRoom*, MazeRoomEntered);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoomExited, class AMazeRoom*, MazeRoomExited);
 
+UENUM(BlueprintType)
+enum class EDoorDirection : uint8
+{
+	North,
+	East,
+	South,
+	West
+};
 
 USTRUCT(BlueprintType)
 struct FMazeRoomData
@@ -29,7 +36,8 @@ struct FMazeRoomData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze")
 	class UMazeRoomDetails* RoomDetails;
 
-	FMazeRoomData(UMazeRoomDetails* Details = nullptr, FVector Location = FVector(), FVector Size = FVector(), float Height = 0.0f)
+	FMazeRoomData(UMazeRoomDetails* Details = nullptr, const FVector& Location = FVector(),
+		const FVector& Size = FVector(), const float Height = 0.0f)
 	{
 		RoomDetails = Details;
 		RoomLocation = Location;
@@ -39,16 +47,20 @@ struct FMazeRoomData
 };
 
 USTRUCT(BlueprintType)
-struct FMazeRoomDoorWay
+struct FMazeRoomDoorway
 {
 	GENERATED_BODY()
 
-	FMazeRoomDoorWay();
-	FMazeRoomDoorWay(const FBoxSphereBounds& Door_, AMazeRoom* Room_= nullptr): Door(Door_), Room(Room_)  { }
-	
-	UPROPERTY()
-	FBoxSphereBounds Door;
-	UPROPERTY()
+	FMazeRoomDoorway(const FVector& DoorSize_ = FVector(), AMazeRoom* Room_= nullptr):
+		DoorSize(DoorSize_), Room(Room_)  { };
+
+	void SetRoom(AMazeRoom* Room_)
+	{
+		Room = Room_;
+	}
+	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category="Maze")
+	FVector DoorSize;
+	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category="Maze")
 	AMazeRoom* Room;
 };
 
@@ -80,11 +92,9 @@ public:
 	UPROPERTY()
 	TArray<AActor*> ObjectActors;
 	
-	UPROPERTY()
-	TArray<FMazeRoomDoorWay> ConnectedRooms;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category="Maze")
+	TMap<EDoorDirection, FMazeRoomDoorway> ConnectedRooms;
 
-	UPROPERTY(BlueprintAssignable)
-	FOnRoomUpdated OnRoomUpdated;
 	UPROPERTY(BlueprintAssignable)
 	FOnRoomEntered OnRoomEntered;
 	UPROPERTY(BlueprintAssignable)
@@ -94,7 +104,7 @@ protected:
 
 	virtual void Destroyed() override;
 
-	void CreateWall(const FVector& Point1, const FVector& Point2, const TArray<FBoxSphereBounds> &Doors = TArray<FBoxSphereBounds>(),
+	void CreateWall(const FVector& Point1, const FVector& Point2, const FVector& Door = FVector(),
 		const FRotator& Rotation = FRotator());
 	void CreateWall_Internal(const FVector& Point1, const FVector& Point2, const FRotator& Rotation);
 
@@ -112,13 +122,15 @@ public:
 	void CreateFloors() const;
 	void GenerateItems();
 
-	static void ResizeMeshToBounds(UStaticMeshComponent* MeshComp, const FVector& Bounds, const FVector& CentreRelative = FVector(0.0f));
-	static UStaticMeshComponent* CreateStaticMesh(const FVector& Centre, const FVector& Bounds, UStaticMesh* Mesh, UMaterialInterface* Material, USceneComponent* Parent);
+	static void ResizeMeshToBounds(UStaticMeshComponent* MeshComp, const FVector& Bounds,
+		const FVector& CentreRelative = FVector(0.0f));
+	static UStaticMeshComponent* CreateStaticMesh(const FVector& Centre, const FVector& Bounds, UStaticMesh* Mesh,
+		UMaterialInterface* Material, USceneComponent* Parent);
 	static UStaticMeshComponent* CreateWallMesh(const FVector& Centre, const FVector& Bounds, const FRotator& Rotation,
 		UStaticMesh* Mesh, UMaterialInterface* Material, USceneComponent* Parent);
 
-	void AddDoorWorldSpace(FBoxSphereBounds NewDoor);
+	void AddDoor(EDoorDirection DoorDirection, const FVector& DoorSize,  AMazeRoom* ConnectedRoom = nullptr);
 
-	UPROPERTY()
+	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category="Maze")
 	TArray<ATheNightMazeCharacter*> PlayersInRoom;
 };

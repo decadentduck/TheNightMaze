@@ -41,34 +41,24 @@ void AMazeRoom::BeginPlay()
 
 void AMazeRoom::CreateWalls()
 {
-	TArray<FBoxSphereBounds> DoorsOnTopWall;
-	TArray<FBoxSphereBounds> DoorsOnBottomWall;
-	TArray<FBoxSphereBounds> DoorsOnLeftWall;
-	TArray<FBoxSphereBounds> DoorsOnRightWall;
-
-	const float Top = RoomData.RoomSize.Y;
-	const float Bottom = 0;
-	const float Left = 0;
-	const float Right = RoomData.RoomSize.X;
+	const float North = RoomData.RoomSize.Y;
+	const float South = 0;
+	const float West = 0;
+	const float East = RoomData.RoomSize.X;
 	const float Height = RoomData.FloorHeight;
 	
-	for (auto It = ConnectedRooms.CreateIterator(); It; ++It)
-	{
-		const FBoxSphereBounds& Door = It->Door;
-		if(FMath::IsNearlyEqual(Door.Origin.Y, Top, 1.0f)) DoorsOnTopWall.Add(Door);
-		else if(FMath::IsNearlyEqual(Door.Origin.Y, Bottom, 1.0f)) DoorsOnBottomWall.Add(Door);
-		else if(FMath::IsNearlyEqual(Door.Origin.X, Left, 1.0f)) DoorsOnLeftWall.Add(Door);
-		else if(FMath::IsNearlyEqual(Door.Origin.X, Right, 1.0f)) DoorsOnRightWall.Add(Door);
-	}
-
-	CreateWall(FVector(Left, Top, Height), FVector(Right, Top, Height),
-		DoorsOnTopWall,FRotator(0.0f, 270.0f, 0.0f));
-	CreateWall(FVector(Left, Bottom, Height), FVector(Right, Bottom, Height),
-		DoorsOnBottomWall, FRotator(0.0f, 90.0f, 0.0f));
-	CreateWall(FVector(Left, Top, Height), FVector(Left, Bottom, Height),
-		DoorsOnLeftWall, FRotator(0.0f, 0.0f, 0.0f));
-	CreateWall(FVector(Right, Top, Height), FVector(Right, Bottom, Height),
-		DoorsOnRightWall, FRotator(0.0f, 180.0f, 0.0f));
+	CreateWall(FVector(West, North, Height), FVector(East, North, Height),
+		ConnectedRooms.Contains(EDoorDirection::North)? ConnectedRooms[EDoorDirection::North].DoorSize : FVector(),
+		FRotator(0.0f, 270.0f, 0.0f));
+	CreateWall(FVector(West, South, Height), FVector(East, South, Height),
+		ConnectedRooms.Contains(EDoorDirection::South)? ConnectedRooms[EDoorDirection::South].DoorSize : FVector(),
+		FRotator(0.0f, 90.0f, 0.0f));
+	CreateWall(FVector(West, North, Height), FVector(West, South, Height),
+		ConnectedRooms.Contains(EDoorDirection::East)? ConnectedRooms[EDoorDirection::East].DoorSize : FVector(),
+		FRotator(0.0f, 0.0f, 0.0f));
+	CreateWall(FVector(East, North, Height), FVector(East, South, Height),
+		ConnectedRooms.Contains(EDoorDirection::West)? ConnectedRooms[EDoorDirection::West].DoorSize : FVector(),
+		FRotator(0.0f, 180.0f, 0.0f));
 }
 
 void AMazeRoom::CreateFloors() const
@@ -81,7 +71,7 @@ void AMazeRoom::CreateFloors() const
 	RoomFloor->SetStaticMesh(RoomData.RoomDetails->Floor.StaticMesh);
 	RoomFloor->SetMaterial(0, RoomData.RoomDetails->Floor.Material);
 
-	float FloorDepth = RoomData.RoomDetails->SurfaceDepth;
+	const float FloorDepth = RoomData.RoomDetails->SurfaceDepth;
 	ResizeMeshToBounds(RoomFloor, FVector(RoomData.RoomSize.X, RoomData.RoomSize.Y, FloorDepth),
 		FVector(Offset.X, Offset.Y, -FloorDepth / 2.0f));
 	
@@ -107,65 +97,47 @@ void AMazeRoom::Destroyed()
 	Super::Destroyed();
 }
 
-void AMazeRoom::CreateWall(const FVector& Point1, const FVector& Point2, const TArray<FBoxSphereBounds> &Doors, const FRotator& Rotation)
+void AMazeRoom::CreateWall(const FVector& Point1, const FVector& Point2, const FVector& Door, const FRotator& Rotation)
 {
-	if(Doors.Num() == 0)
+	if(Door.Size() == 0)
 	{
 		CreateWall_Internal(Point1, Point2, Rotation);
 	}
 	else
 	{
 		FVector A = Point1;
-		FVector B = Point2;
 
-		float Distance = 10000000000.0f;
-		float Dist;
-		int ClosestDoor = -1;
-		FVector Direction = (Point2 - Point1).GetSafeNormal();
+		FVector WallHalfLength = (Point2 - Point1) / 2; 
+		FVector Direction = WallHalfLength.GetSafeNormal();
+		
+		FVector DoorLength = Door * Direction;
+		FVector B = A + WallHalfLength - DoorLength / 2;
+		B.Z = A.Z;
+		CreateWall_Internal(A, B, Rotation);
+			
+		FVector GapBounds = FVector(
+			RoomData.RoomDetails->SurfaceDepth,
+			DoorLength.X == 0.0f? DoorLength.Y : DoorLength.X,
+			RoomData.RoomSize.Z - Door.Z);
+			
+		FVector GapCentre = B + DoorLength / 2;
+		GapCentre.Z = Door.Z + GapBounds.Z / 2;
 
-		TArray<FBoxSphereBounds> DoorsRemaining = Doors;
-		while (DoorsRemaining.Num() > 0)
+		if (!UKismetMathLibrary::NearlyEqual_FloatFloat(GapBounds.Z, 0, 1))
 		{
-			Distance = 10000000000.0f;
-			ClosestDoor = -1;
-			
-			for (auto It = DoorsRemaining.CreateIterator(); It; ++It)
-			{
-				const FBoxSphereBounds& Door = *It;
-				Dist = FVector::Distance(Door.Origin, A);
-				if ( Dist< Distance)
-				{
-					Distance = Dist;
-					ClosestDoor = It.GetIndex();
-				}
-			}
-			FVector DoorLength = DoorsRemaining[ClosestDoor].BoxExtent * Direction;
-			B = DoorsRemaining[ClosestDoor].Origin - DoorLength / 2;
-			B.Z = A.Z;
-			CreateWall_Internal(A, B, Rotation);
-			
-			FVector GapBounds = FVector(
-				RoomData.RoomDetails->SurfaceDepth,
-				DoorLength.X == 0.0f? DoorLength.Y : DoorLength.X,
-				RoomData.RoomSize.Z - DoorsRemaining[ClosestDoor].BoxExtent.Z);
-			
-			FVector GapCentre = B + DoorLength / 2;
-			GapCentre.Z = DoorsRemaining[ClosestDoor].BoxExtent.Z + GapBounds.Z / 2;
-			
 			RoomWalls.Add(CreateWallMesh( GapCentre, GapBounds, Rotation, RoomData.RoomDetails->Wall.StaticMesh,
 				RoomData.RoomDetails->Wall.Material, GetRootComponent()));
-			
-			A = B + DoorLength;
-			DoorsRemaining.RemoveAt(ClosestDoor);
 		}
-		
+			
+		A = B + DoorLength;
+
 		CreateWall_Internal(A, Point2, Rotation);
 	}
 }
 
 void AMazeRoom::CreateWall_Internal(const FVector& Point1, const FVector& Point2, const FRotator& Rotation)
 {
-	FVector Bounds = FVector(RoomData.RoomDetails->SurfaceDepth, FVector::Distance(Point1, Point2), RoomData.RoomSize.Z);
+	const FVector Bounds = FVector(RoomData.RoomDetails->SurfaceDepth, FVector::Distance(Point1, Point2), RoomData.RoomSize.Z);
 	FVector Centre = (Point1 + Point2) / 2.0f;
 	Centre.Z = Bounds.Z / 2.0f;
 
@@ -190,6 +162,7 @@ void AMazeRoom::OnRoomOverlapEnd(UPrimitiveComponent* OverlappedComponent, AActo
 	if (ATheNightMazeCharacter* Player = Cast<ATheNightMazeCharacter>(OtherActor))
 	{
 		PlayersInRoom.Remove(Player);
+		
 		if (OnRoomExited.IsBound())
 			OnRoomExited.Broadcast(this);
 	}
@@ -242,9 +215,7 @@ UStaticMeshComponent* AMazeRoom::CreateWallMesh(const FVector& Centre, const FVe
 	return NewMesh;
 }
 
-
-void AMazeRoom::AddDoorWorldSpace(FBoxSphereBounds NewDoor)
+void AMazeRoom::AddDoor(const EDoorDirection DoorDirection, const FVector& DoorSize, AMazeRoom* ConnectedRoom)
 {
-	NewDoor.Origin = UKismetMathLibrary::InverseTransformLocation(GetActorTransform(), NewDoor.Origin); 
-	ConnectedRooms.Add(FMazeRoomDoorWay(NewDoor));
+	ConnectedRooms.Add(DoorDirection, FMazeRoomDoorway(DoorSize, ConnectedRoom));
 }

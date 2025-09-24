@@ -70,6 +70,6 @@ class THENIGHTMAZE_API UMazeRoomDetails : public UMazeRoomDataAsset
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(EditCondition = "ConstantSize == true"), Category="Maze")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze")
 	FVector RoomSize = FVector(700.0f, 700.0f, 500.0f);
 };

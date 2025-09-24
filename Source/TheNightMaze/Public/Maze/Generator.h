@@ -9,7 +9,20 @@
 class UMazeRoomDetails;
 class AMazeRoom;
 
-UCLASS()
+USTRUCT(BlueprintType)
+struct FMazeData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze")
+	FVector DoorSize = FVector(300.0f, 300.0f, 500.0f);
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze | Start Room")
+	UMazeRoomDetails* RoomDetails = nullptr;
+
+};
+
+UCLASS(BlueprintType)
 class THENIGHTMAZE_API AGenerator : public AActor
 {
 	GENERATED_BODY()
@@ -17,9 +30,12 @@ class THENIGHTMAZE_API AGenerator : public AActor
 public:	
 	// Sets default values for this actor's properties
 	AGenerator();
-	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze | Start Room")
-	UMazeRoomDetails* RoomDetails = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category="Maze")
+	USceneComponent* Root;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze")
+	FMazeData MazeData;
 	
 	UPROPERTY(BlueprintReadOnly, Category="Maze")
 	FRandomStream RandomStream;
@@ -34,15 +50,11 @@ protected:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category="Maze")
 	TArray<AMazeRoom*> MazeRooms;
 
-	void CreateRoom(int DoorCount);
+	AMazeRoom* CreateRoom(int DoorCount, FVector WorldLocation, AMazeRoom* ConnectedRoom = nullptr);
 
 	UFUNCTION()
 	void OnRoomEntered(AMazeRoom* RoomEntered);
 	UFUNCTION()
 	void OnRoomExited(AMazeRoom* RoomExited);
-	
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
 
 };
