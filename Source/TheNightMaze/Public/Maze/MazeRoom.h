@@ -133,4 +133,6 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category="Maze")
 	TArray<ATheNightMazeCharacter*> PlayersInRoom;
+
+	bool IsAConnectedRoomOccupied();
 };

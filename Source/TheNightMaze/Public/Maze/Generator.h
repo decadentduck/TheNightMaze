@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Generator.generated.h"
 
+class ATheNightMazeCharacter;
 class UMazeRoomDetails;
 class AMazeRoom;
 
@@ -36,6 +37,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze")
 	FMazeData MazeData;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Maze")
+	float Seed;
 	
 	UPROPERTY(BlueprintReadOnly, Category="Maze")
 	FRandomStream RandomStream;
@@ -43,6 +47,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Maze")
 	void StartMaze();
 
+	UFUNCTION(BlueprintCallable, Category = "Maze")
+	void MovePlayerToMaze(ATheNightMazeCharacter* Player);
+	
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;

@@ -63,7 +63,6 @@ void AMazeRoom::CreateWalls()
 
 void AMazeRoom::CreateFloors() const
 {		
-	UKismetSystemLibrary::PrintString(this, "Construct room");
 	FVector Offset = RoomData.RoomSize / 2.0f;
 	RoomOverlapBox->SetRelativeLocation(Offset);
 
@@ -218,4 +217,19 @@ UStaticMeshComponent* AMazeRoom::CreateWallMesh(const FVector& Centre, const FVe
 void AMazeRoom::AddDoor(const EDoorDirection DoorDirection, const FVector& DoorSize, AMazeRoom* ConnectedRoom)
 {
 	ConnectedRooms.Add(DoorDirection, FMazeRoomDoorway(DoorSize, ConnectedRoom));
+}
+
+bool AMazeRoom::IsAConnectedRoomOccupied()
+{
+	
+	for (auto Itr = ConnectedRooms.CreateIterator(); Itr; ++Itr )
+	{
+		if (AMazeRoom* Room = Itr.Value().Room)
+		{
+			if (IsValid(Room))
+				if (Room->PlayersInRoom.Num() > 0)
+					return true;
+		}
+	}
+	return false;
 }
